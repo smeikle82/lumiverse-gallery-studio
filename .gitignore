@@ -1,0 +1,54 @@
+# Dependencies and caches
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Python and browser testing
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.playwright/
+playwright-report/
+test-results/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.local
+
+# Local runtime data and exports
+/data/
+/images/
+/exports/
+/downloads/
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.log
+*.zip
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+
+# Temporary build directories
+/build/
+/tmp/
+*.tmp
+
+# Keep dist/ tracked: Spindle installs the ready-to-run entry points.

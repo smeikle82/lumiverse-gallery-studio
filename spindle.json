@@ -1,0 +1,18 @@
+{
+  "version": "0.1.2",
+  "name": "Gallery Studio",
+  "identifier": "gallery_studio",
+  "author": "Thanatos",
+  "github": "https://github.com/smeikle82/lumiverse-gallery-studio",
+  "homepage": "https://github.com/smeikle82/lumiverse-gallery-studio",
+  "description": "Chat albums, favorites, collections, fullscreen viewing and confirmed image deletion.",
+  "permissions": [
+    "images",
+    "chats",
+    "chat_mutation",
+    "characters",
+    "app_manipulation"
+  ],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js"
+}

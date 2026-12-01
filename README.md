@@ -1,0 +1,93 @@
+# Gallery Studio for Lumiverse
+
+An independent [Lumiverse](https://github.com/prolix-oc/Lumiverse) Spindle extension for browsing, organizing and managing your existing image library without duplicating image files.
+
+**Version:** 0.1.2 · **License:** MIT
+
+## Features
+
+- Compact drawer gallery and expanded management interface with shared selection and filters.
+- Automatic chat and character albums, current chat, recent images, favorites and unassigned images.
+- Recover chat associations from exact message attachment references; preserve previously indexed chat associations if a chat is deleted and its images survive.
+- Persistent custom collections, manual chat assignments and favorites.
+- Collapsible navigation sections with per-user preferences, shared across drawer and expanded views.
+- Search, sorting, adjustable thumbnail sizes, lazy loading and pagination.
+- Fullscreen viewport viewer with fit-to-screen, actual size, zoom, pan, keyboard navigation and touch swipes.
+- Bulk selection, individual downloads and ZIP exports (where supported by the host).
+- Explicit single-image and bulk permanent deletion with reference warnings and confirmation.
+
+## Installation
+
+1. Open Lumiverse's Extensions panel and install this repository:
+   ```text
+   https://github.com/smeikle82/lumiverse-gallery-studio
+   ```
+2. Enable Gallery Studio and grant its requested permissions.
+3. Open Gallery Studio in the drawer; click Load gallery or Refresh if needed.
+4. Use the expand control to open the full gallery.
+
+The extension is distributed as ready-to-run JavaScript in `dist/`. No compilation or external runtime dependencies are required. A compatible Lumiverse release with Spindle support is required. Gallery Inspector is not required.
+
+## Permissions
+
+| Permission | Purpose |
+| --- | --- |
+| `images` | Inventory, thumbnail/original retrieval and explicitly confirmed deletion |
+| `chats` | Chat names, albums and active chat |
+| `chat_mutation` | Read message attachment metadata for historical association recovery |
+| `characters` | Character albums and reference warnings |
+| `app_manipulation` | Fullscreen viewer overlay |
+
+Authenticated user context is passed to scoped backend operations. Gallery organization and navigation preferences are stored in per-user extension storage. No LLM calls are made.
+
+## Organizing your images
+
+Native chat ownership is preferred for automatic organization. When it is absent, a unique exact attachment match can supply a chat association. Ambiguous matches remain unassigned. Manual overrides affect gallery organization only, not native image metadata.
+
+Archived chats preserve previously indexed associations where images survive deletion of the chat. Names of chats deleted before Gallery Studio indexed them may not be recoverable. Unassigned images are not necessarily missing or broken.
+
+Click Library, Chats, Archived chats (when available), Characters or Collections to collapse or expand the section. Counts beside headings are entry counts. Collapsing a section preserves the selected album, selected images, filters and sorting.
+
+## Image deletion and safety
+
+**Removing an image from a collection does not delete it. Deleting a collection does not delete its images.** Favorites and manual assignments likewise only change Gallery Studio metadata.
+
+Permanent deletion is a separate action that removes the underlying Lumiverse asset and cannot be undone. Select images and choose Permanently delete, or use the single-image viewer action. Review the count and warnings; known references or incomplete checks require typing the displayed confirmation (DELETE N). Select all results includes matching images beyond the currently loaded thumbnails.
+
+The extension checks known chat/attachment and character associations, rechecks before deletion, and reconciles the native deletion result against a fresh inventory before cleaning up gallery metadata. Not every reference can be discovered (for example, backgrounds, avatars, message text or external uses). Back up important images and test deletion on disposable assets first.
+
+## Viewer and downloads
+
+| Control | Action |
+| --- | --- |
+| Fullscreen / F / double-click | Toggle viewport fullscreen |
+| Escape | Exit fullscreen |
+| Left / Right arrows | Previous / next image |
+| Horizontal swipe | Navigate while fitted on touch devices |
+| Fit / Actual size | Change scaling |
+| Zoom / drag | Inspect and pan |
+
+Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fullscreen. ZIP exports are limited to 100 images and 512 MiB of original data per job. Unreadable originals are skipped and reported. A thumbnail may exist even if an original is missing.
+
+## Changelog
+
+- **0.1.2:** Collapsible navigation, entry counts, shared per-user preferences, compact Browse albums control.
+- **0.1.1:** Confirmed single/bulk permanent deletion, reference checks, metadata cleanup, fullscreen viewer and navigation.
+- **0.1.0:** Initial hybrid gallery, automatic albums, favorites, custom collections, archived associations, manual assignment and downloads.
+
+Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 adds no further permissions.
+
+## Development and troubleshooting
+
+Run `node test.mjs` for mocked backend regression tests and `node --check dist/backend.js` / `node --check dist/frontend.js` for syntax checks. The standalone browser tests (`python test-browser.py` and `python test-sections.py`) require Playwright and Chromium. These tests simulate the host and do not establish compatibility with every Lumiverse version.
+
+If a gallery does not update, try Refresh. Report reproducible issues with your Lumiverse and extension versions and relevant browser/server logs, after removing private identifiers and paths. Some host-dependent event, download and mobile behavior may vary.
+
+## Credits and license
+
+Gallery Studio is an independent community extension, not an official Lumiverse project. Thanks to the Lumiverse developers for the Spindle extension APIs.
+
+- [Lumiverse source](https://github.com/prolix-oc/Lumiverse)
+- [Spindle documentation](https://docs.lumiverse.chat/)
+
+Released under the [MIT License](LICENSE).

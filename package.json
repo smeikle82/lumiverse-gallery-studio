@@ -1,6 +1,6 @@
 {
   "name": "lumiverse-gallery-studio",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,7 +10,7 @@
     "url": "git+https://github.com/smeikle82/lumiverse-gallery-studio.git"
   },
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node test.mjs && node test-frontend.mjs",
     "check": "node --check dist/backend.js && node --check dist/frontend.js"
   }
 }

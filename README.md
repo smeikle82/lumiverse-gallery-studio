@@ -2,12 +2,12 @@
 
 An independent [Lumiverse](https://github.com/prolix-oc/Lumiverse) Spindle extension for browsing, organizing and managing your existing image library without duplicating image files.
 
-**Version:** 0.1.2 · **License:** MIT
+**Version:** 0.1.3 · **License:** MIT
 
 ## Features
 
 - Compact drawer gallery and expanded management interface with shared selection and filters.
-- Automatic chat and character albums, current chat, recent images, favorites and unassigned images.
+- Automatic chat and character albums (including native character gallery links), current chat, recent images, favorites and unassigned images.
 - Recover chat associations from exact message attachment references; preserve previously indexed chat associations if a chat is deleted and its images survive.
 - Persistent custom collections, manual chat assignments and favorites.
 - Collapsible navigation sections with per-user preferences, shared across drawer and expanded views.
@@ -44,17 +44,24 @@ Authenticated user context is passed to scoped backend operations. Gallery organ
 
 Native chat ownership is preferred for automatic organization. When it is absent, a unique exact attachment match can supply a chat association. Ambiguous matches remain unassigned. Manual overrides affect gallery organization only, not native image metadata.
 
-Archived chats preserve previously indexed associations where images survive deletion of the chat. Names of chats deleted before Gallery Studio indexed them may not be recoverable. Unassigned images are not necessarily missing or broken.
+Archived chats preserve previously indexed associations where images survive deletion of the chat, unless a complete attachment scan finds conflicting live references. Images linked to multiple characters appear in each applicable character album. Names of chats deleted before Gallery Studio indexed them may not be recoverable. Unassigned images are not necessarily missing or broken.
 
-Click Library, Chats, Archived chats (when available), Characters or Collections to collapse or expand the section. Counts beside headings are entry counts. Collapsing a section preserves the selected album, selected images, filters and sorting.
+Click Library, Chats, Archived chats (when available), Characters or Collections to collapse or expand the section. Counts beside headings are entry counts. Collapsing a section preserves the selected album, selected images, filters and sorting. Images that no longer match the current album or filters are removed from the bulk selection; switching the current chat also clears that selection. A complete inventory removes stale organization entries for externally deleted images.
+
+## Refresh behavior
+
+- Initial load and the manual **Refresh** button perform a complete historical attachment scan.
+- Chat switches update the current-chat view from the cached inventory, with an inventory scan if the newly active chat is not known yet.
+- Image, chat, and character lifecycle changes trigger coalesced inventory refreshes without reading all historical messages. Existing recovered attachments are preserved until a complete scan; use Refresh to recover newly attached images without native ownership tags or reconcile changed historical references.
+- Preparing and confirming permanent deletion always refreshes the complete inventory and reference checks. Progress updates do not rebuild the gallery or its controls.
 
 ## Image deletion and safety
 
 **Removing an image from a collection does not delete it. Deleting a collection does not delete its images.** Favorites and manual assignments likewise only change Gallery Studio metadata.
 
-Permanent deletion is a separate action that removes the underlying Lumiverse asset and cannot be undone. Select images and choose Permanently delete, or use the single-image viewer action. Review the count and warnings; known references or incomplete checks require typing the displayed confirmation (DELETE N). Select all results includes matching images beyond the currently loaded thumbnails.
+Permanent deletion is a separate action that removes the underlying Lumiverse asset and cannot be undone. Select images and choose Permanently delete, or use the single-image viewer action. Review the count, target preview (up to 12 images, plus the remaining count), and warnings; known references or incomplete checks require typing the displayed confirmation (DELETE N). Select all results includes matching images beyond the currently loaded thumbnails.
 
-The extension checks known chat/attachment and character associations, rechecks before deletion, and reconciles the native deletion result against a fresh inventory before cleaning up gallery metadata. Not every reference can be discovered (for example, backgrounds, avatars, message text or external uses). Back up important images and test deletion on disposable assets first.
+The extension checks known chat/attachment associations, character ownership tags, and native character gallery links, rechecks before deletion, and reconciles the native deletion result against a fresh inventory before cleaning up gallery metadata. Older hosts without the native character gallery read API, or with failed reference scans, receive an incomplete-check warning and require typed confirmation. Not every reference can be discovered (for example, backgrounds, avatars, message text or external uses). Back up important images and test deletion on disposable assets first.
 
 ## Viewer and downloads
 
@@ -71,15 +78,16 @@ Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fu
 
 ## Changelog
 
+- **0.1.3:** Safe selection reconciliation and deletion previews, actual character gallery links, complete-scan-only stale metadata cleanup, corrected ambiguous archived associations, lightweight/coalesced refreshes, and progress-only UI updates.
 - **0.1.2:** Collapsible navigation, entry counts, shared per-user preferences, compact Browse albums control.
 - **0.1.1:** Confirmed single/bulk permanent deletion, reference checks, metadata cleanup, fullscreen viewer and navigation.
 - **0.1.0:** Initial hybrid gallery, automatic albums, favorites, custom collections, archived associations, manual assignment and downloads.
 
-Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 adds no further permissions.
+Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 and 0.1.3 add no further permissions.
 
 ## Development and troubleshooting
 
-Run `node test.mjs` for mocked backend regression tests and `node --check dist/backend.js` / `node --check dist/frontend.js` for syntax checks. The standalone browser tests (`python test-browser.py` and `python test-sections.py`) require Playwright and Chromium. These tests simulate the host and do not establish compatibility with every Lumiverse version.
+Run `npm test` for mocked backend and DOM-light frontend regression tests and `npm run check` for JavaScript syntax checks. The standalone browser tests (`python test-browser.py` and `python test-sections.py`) require Playwright and Chromium. These tests simulate the host and do not establish compatibility with every Lumiverse version.
 
 If a gallery does not update, try Refresh. Report reproducible issues with your Lumiverse and extension versions and relevant browser/server logs, after removing private identifiers and paths. Some host-dependent event, download and mobile behavior may vary.
 

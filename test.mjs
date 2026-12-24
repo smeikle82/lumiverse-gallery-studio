@@ -142,3 +142,65 @@ r=await call('refresh',{mode:'deep'},'u2');
 assert.equal(r.data.images.find(a=>a.id==='archived').source,'manual');
 assert.equal(r.data.images.find(a=>a.id==='archived').chat,'other');
 console.log('PASS: active/inventory/deep refresh paths; newly active chat fallback; real multi-character gallery links; typed confirmation; changed and incomplete link checks; deletion preview; complete-scan-only metadata cleanup; archived ambiguity and manual overrides.');
+
+// v0.1.4: reversible manual character album overrides, never native link mutations.
+const originalGalleryReader=spindle.characters.getGallery;
+spindle.characters.getGallery=async(id,u)=>{scope(u);return (galleryLinks[id]||[]).map(image_id=>({image_id}));};
+charRows.push({id:'p3',name:'Noelle'});
+assets=assets.map(a=>a.id==='linked'?{...a,owner_character_id:'p1'}:a);
+delete userData.get('u2').manualCharacters; // storage saved before this feature existed
+r=await call('refresh',{mode:'deep'},'u2');
+let linked=r.data.images.find(a=>a.id==='linked');
+assert.deepEqual(linked.characterIds,['p1','p2']);assert.deepEqual(linked.nativeCharacterIds,['p1','p2']);
+assert.equal(linked.characterSource,'automatic');
+const beforeAssign=structuredClone(userData.get('u2'));
+delete beforeAssign.manualCharacters;
+const nativeAssets=structuredClone(assets),nativeLinks=structuredClone(galleryLinks);
+let nativeMutations=0;
+spindle.characters.addToGallery=()=>{nativeMutations++;throw Error('No native writes allowed');};
+spindle.images.deleteMany=()=>{nativeMutations++;throw Error('No native deletion allowed during assignment');};
+r=await call('assign_character',{ids:['linked','free'],character:'p3'},'u2');
+linked=r.data.images.find(a=>a.id==='linked');
+assert.deepEqual(linked.characterIds,['p3']);assert.deepEqual(linked.nativeCharacterIds,['p1','p2']);assert.equal(linked.characterSource,'manual');
+assert.equal(linked.character,'p1');
+assert.deepEqual(r.data.images.find(a=>a.id==='free').characterIds,['p3']);
+const {manualCharacters,...remainingStorage}=userData.get('u2');
+assert.deepEqual(remainingStorage,beforeAssign);assert.deepEqual(manualCharacters,[['linked','p3'],['free','p3']]);
+assert.deepEqual(assets,nativeAssets);assert.deepEqual(galleryLinks,nativeLinks);assert.equal(nativeMutations,0);
+r=await call('refresh',{mode:'deep'},'u2');assert.deepEqual(r.data.images.find(a=>a.id==='linked').characterIds,['p3']);
+r=await call('refresh',{mode:'active'},'u2');assert.deepEqual(r.data.images.find(a=>a.id==='linked').characterIds,['p3']);
+r=await call('refresh',{mode:'deep'},'u1');assert.deepEqual(r.data.images.find(a=>a.id==='linked').characterIds,['p1','p2']);
+assert.equal(r.data.images.find(a=>a.id==='linked').characterSource,'automatic');
+const saved=structuredClone(userData.get('u2'));
+await rejected('assign_character',{ids:['linked'],character:'invalid'},'u2');
+await rejected('assign_character',{ids:['linked']},'u2');
+await rejected('assign_character',{ids:['nonexistent'],character:'p3'},'u2');
+assert.deepEqual(userData.get('u2'),saved);
+// Moving, or unassigning, a native-linked image must NOT reduce deletion-reference warnings.
+r=await call('delete_prepare',{ids:['linked']},'u2');assert.equal(r.risk.character,1);
+await rejected('delete_commit',{planId:r.planId,confirmed:true},'u2');
+r=await call('assign_character',{ids:['linked'],character:null},'u2');
+assert.deepEqual(r.data.images.find(a=>a.id==='linked').characterIds,[]);
+assert.deepEqual(r.data.images.find(a=>a.id==='linked').nativeCharacterIds,['p1','p2']);
+r=await call('delete_prepare',{ids:['linked']},'u2');assert.equal(r.risk.character,1);
+await rejected('delete_commit',{planId:r.planId,confirmed:true},'u2');
+// Assigning a free asset to a virtual album must not invent native references.
+r=await call('delete_prepare',{ids:['free']},'u2');assert.equal(r.risk.character,0);
+r=await call('assign_character',{ids:['linked'],character:'auto'},'u2');
+assert.deepEqual(r.data.images.find(a=>a.id==='linked').characterIds,['p1','p2']);
+assert.ok(!userData.get('u2').manualCharacters.some(([id])=>id==='linked'));
+assert.equal(nativeMutations,0);
+// Missing characters retain existing overrides in identifiable buckets, but cannot be newly assigned.
+charRows.splice(charRows.findIndex(c=>c.id==='p3'),1);
+r=await call('refresh',{mode:'inventory'},'u2');
+assert.deepEqual(r.data.images.find(a=>a.id==='free').characterIds,['p3']);
+assert.equal(r.data.characters.find(c=>c.id==='p3').unavailable,true);
+await rejected('assign_character',{ids:['linked'],character:'p3'},'u2');
+// Prune an external deletion after a complete inventory scan.
+assets=assets.filter(a=>a.id!=='free');
+r=await call('refresh',{mode:'inventory'},'u2');
+assert.deepEqual(userData.get('u2').manualCharacters,[]);
+assert.ok(!r.data.characters.some(c=>c.id==='p3'));
+assert.equal(nativeMutations,0);
+spindle.characters.getGallery=originalGalleryReader;
+console.log('PASS: legacy storage, bulk/individual character overrides, unassign/restore, refresh persistence, user isolation, invalid selections/characters, true native deletion risk, missing character handling, and orphaned override cleanup with no native mutations.');

@@ -74,5 +74,20 @@ await wait();assert.equal(sent.length,count+1);assert.equal(latest().mode,'inven
 const during=sent.length;emit('IMAGE_DELETED');emit('CHAT_SWITCHED');
 assert.equal(sent.length,during);stateReply();assert.equal(sent.length,during+1);assert.equal(latest().mode,'inventory');stateReply();
 assert.equal(sent.filter(x=>x.type==='gs_delete_commit').length,0);
+// v0.1.4: character assignment controls, effective albums, and empty selection reconciliation.
+state.characters.push({id:'p3',name:'Noelle'});
+emit('CHARACTER_CREATED');await wait();stateReply();
+pick('char:p2');click(root,'Select shown');selected(1);
+let charSelect=root.querySelector('.gs-character-assignment');
+assert.ok(charSelect.children.some(o=>o.value==='id:p3'&&o.textContent==='Noelle'));
+charSelect.value='id:p3';click(root,'Assign character');assert.equal(latest().type,'gs_assign_character');assert.equal(latest().character,'p3');assert.deepEqual(latest().ids,['a']);
+state.images[0]={...a,characterIds:['p3'],nativeCharacterIds:['p1','p2'],characterSource:'manual'};stateReply();selected(0);
+pick('char:p3');assert.ok(root.querySelectorAll('.gs-tile').some(t=>t.querySelector('img').alt==='Alpha.png'));click(root,'Select shown');
+charSelect=root.querySelector('.gs-character-assignment');charSelect.value='none';click(root,'Assign character');assert.equal(latest().character,null);
+state.images[0]={...a,characterIds:[],nativeCharacterIds:['p1','p2'],characterSource:'manual'};stateReply();selected(0);
+pick('all');const alphaTile=root.querySelectorAll('.gs-tile').find(t=>t.querySelector('img').alt==='Alpha.png');alphaTile.querySelector('.gs-check').click();
+charSelect=root.querySelector('.gs-character-assignment');assert.equal(charSelect.value,'auto');click(root,'Assign character');assert.equal(latest().character,'auto');assert.deepEqual(latest().ids,['a']);
+state.images[0]=a;stateReply();pick('char:p2');assert.ok(root.querySelectorAll('.gs-tile').some(t=>t.querySelector('img').alt==='Alpha.png'));
+assert.ok(!sent.some(x=>x.type==='gs_delete_commit'));
 cleanup();assert.equal(events.size,0);
-console.log('PASS: real frontend state/controls: character albums, collection and favorite selection reconciliation, immediate chat-switch clearing, progress-only updates, deletion preview, stale plan cancellation, event coalescing and teardown.');
+console.log('PASS: real frontend state/controls: character albums, collection and favorite selection reconciliation, immediate chat-switch clearing, progress-only updates, deletion preview, stale plan cancellation, event coalescing, character assignment control and restoration, and teardown.');

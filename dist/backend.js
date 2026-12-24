@@ -45,20 +45,31 @@ function attachmentMatches(value, ids, urls, found) {
 const FILE='library-v1.json';
 const SECTION_KEYS=['Library','Chats','Archived chats','Characters','Collections'];
 function sectionPrefs(s){return Object.fromEntries(SECTION_KEYS.filter(k=>s?.collapsedSections?.[k]===true).map(k=>[k,true]));}
-const blank=()=>({version:1,favorites:[],collections:[],manual:[],history:[],chats:[]});
+const blank=()=>({version:1,favorites:[],collections:[],manual:[],manualCharacters:[],history:[],chats:[]});
 const userQueue=new Map();
 const cache=new Map();
 const deletePlans=new Map();
 const planKey=(u,f)=>JSON.stringify([u,f||null]);
 const nameOf=(s,fallback)=>typeof s==='string'&&s.trim()?s.trim().slice(0,160):fallback;
 const safeName=s=>nameOf(s,'image').replace(/[^a-zA-Z0-9._-]/g,'_').replace(/^\.+/,'_').slice(0,100);
-async function load(userId){const s=await spindle.userStorage.getJson(FILE,{userId,fallback:blank()});if(s?.version!==1||['favorites','collections','manual','history','chats'].some(k=>!Array.isArray(s[k])))throw new Error('Invalid gallery storage; existing data was not overwritten.');return s;}
+async function load(userId){const s=await spindle.userStorage.getJson(FILE,{userId,fallback:blank()});if(s?.version!==1||['favorites','collections','manual','history','chats'].some(k=>!Array.isArray(s[k])))throw new Error('Invalid gallery storage; existing data was not overwritten.');if(s.manualCharacters===undefined)s.manualCharacters=[];if(!Array.isArray(s.manualCharacters)||s.manualCharacters.some(row=>!Array.isArray(row)||row.length!==2||!textId(row[0])||(row[1]!==null&&!textId(row[1]))))throw new Error('Invalid character assignment storage; existing data was not overwritten.');return s;}
 async function save(s,userId){await spindle.userStorage.setJson(FILE,s,{userId});}
 async function listAll(fn,send,label){const x=await pages(fn,(n,t)=>send('progress',{stage:`${label}: ${n}/${t}`}));if(!x.audit.complete)throw new Error(`${label} changed during scan; refresh to retry.`);return x.rows;}
 function publicImage(a){return {id:a.id,name:nameOf(a.original_filename,a.id),mime:a.mime_type,width:a.width,height:a.height,created:a.created_at||0,url:a.url,nativeChat:textId(a.owner_chat_id),character:textId(a.owner_character_id)};}
 function effective(a,manual,history,live){if(manual.has(a.id))return {chat:manual.get(a.id),source:'manual'};if(a.nativeChat)return {chat:a.nativeChat,source:live.has(a.nativeChat)?'native':'archived'};const h=history.get(a.id);return h?{chat:h.chat,source:live.has(h.chat)?h.source:'archived'}:{chat:null,source:'unassigned'};}
-function characterIds(a,c){return [...new Set([a.character,...(c.characterRefs?.get(a.id)||[])].filter(Boolean))];}
-function snapshot(c,s){const live=new Set(c.chats.map(x=>x.id)),manual=new Map(s.manual),history=new Map(s.history);const images=c.images.map(a=>({...a,...effective(a,manual,history,live),characterIds:characterIds(a,c)}));const used=new Set(images.map(a=>a.chat).filter(Boolean));const archived=s.chats.filter(x=>!live.has(x.id)&&used.has(x.id));for(const id of used)if(!live.has(id)&&!archived.some(x=>x.id===id))archived.push({id,name:'Unknown chat '+id.slice(0,8)});return {images,collapsedSections:sectionPrefs(s),chats:c.chats,archived,characters:c.characters,active:c.active,favorites:s.favorites,collections:s.collections,warnings:c.warnings,canExport:typeof spindle.files?.create==='function'&&typeof spindle.archives?.create==='function'};}
+function nativeCharacterIds(a,c){return [...new Set([a.character,...(c.characterRefs?.get(a.id)||[])].filter(Boolean))];}
+function snapshot(c,s){
+ const live=new Set(c.chats.map(x=>x.id)),manual=new Map(s.manual),history=new Map(s.history),manualCharacters=new Map(s.manualCharacters);
+ const images=c.images.map(a=>{
+  const native=nativeCharacterIds(a,c),overridden=manualCharacters.has(a.id),assigned=manualCharacters.get(a.id);
+  return {...a,...effective(a,manual,history,live),characterIds:overridden?(assigned?[assigned]:[]):native,nativeCharacterIds:native,characterSource:overridden?'manual':'automatic'};
+ });
+ const used=new Set(images.map(a=>a.chat).filter(Boolean));const archived=s.chats.filter(x=>!live.has(x.id)&&used.has(x.id));for(const id of used)if(!live.has(id)&&!archived.some(x=>x.id===id))archived.push({id,name:'Unknown chat '+id.slice(0,8)});
+ // Retain the override if its character is temporarily unavailable or deleted.
+ const characters=[...c.characters],known=new Set(characters.map(x=>x.id));
+ for(const a of images)for(const id of a.characterIds)if(!known.has(id)){characters.push({id,name:'Unknown character '+id.slice(0,8),unavailable:true});known.add(id);}
+ return {images,collapsedSections:sectionPrefs(s),chats:c.chats,archived,characters,active:c.active,favorites:s.favorites,collections:s.collections,warnings:c.warnings,canExport:typeof spindle.files?.create==='function'&&typeof spindle.archives?.create==='function'};
+}
 async function readActive(userId,warnings){
  try{return textId((await spindle.chats.getActive(userId))?.id);}
  catch(e){warnings.push('Current chat unavailable: '+errorDetail(e).message);return null;}
@@ -82,7 +93,7 @@ async function refresh(userId,s,deep,send){
    }catch(e){characterComplete=false;warnings.push('Character gallery scan incomplete: '+char.name+': '+errorDetail(e).message);}
   }
  }
- for(const id of new Set(images.map(a=>a.character).filter(Boolean)))if(!characters.some(c=>c.id===id))characters.push({id,name:'Unknown character '+id.slice(0,8)});
+ for(const id of new Set(images.map(a=>a.character).filter(Boolean)))if(!characters.some(c=>c.id===id))characters.push({id,name:'Unknown character '+id.slice(0,8),unavailable:true});
  const activeId=await readActive(userId,warnings),active=live.has(activeId)?activeId:null;
  const hist=new Map(s.history),names=new Map(s.chats.map(c=>[c.id,c]));for(const c of chats)names.set(c.id,c);
  const refs=new Map();let complete=true;
@@ -117,8 +128,8 @@ async function refreshMode(userId,s,mode,send){
 }
 function requireIds(p,c){if(!Array.isArray(p.ids)||p.ids.length>100000)throw new Error('Invalid selection');const valid=new Set(c.images.map(a=>a.id));const ids=[...new Set(p.ids)];if(!ids.length||ids.some(id=>!valid.has(id)))throw new Error('Selection is empty or stale; refresh first.');return ids;}
 // Only this explicitly confirmed route may invoke native image deletion.
-function deletionRisk(ids,c){const set=new Set(ids),live=new Set(c.chats.map(x=>x.id));let chat=0,character=0;const linked=[];for(const a of c.images){if(!set.has(a.id))continue;const chats=new Set(c.refs?.get(a.id)||[]),chars=characterIds(a,c);if(live.has(a.nativeChat))chats.add(a.nativeChat);if(chats.size)chat++;if(chars.length)character++;for(const id of chats)linked.push(JSON.stringify([a.id,'chat',id]));for(const id of chars)linked.push(JSON.stringify([a.id,'character',id]));}return {chat,character,linked,uncertain:!c.attachmentComplete||!c.characterComplete};}
-function pruneMissing(s,present){s.favorites=s.favorites.filter(id=>present.has(id));for(const col of s.collections)col.ids=col.ids.filter(id=>present.has(id));s.manual=s.manual.filter(([id])=>present.has(id));s.history=s.history.filter(([id])=>present.has(id));}
+function deletionRisk(ids,c){const set=new Set(ids),live=new Set(c.chats.map(x=>x.id));let chat=0,character=0;const linked=[];for(const a of c.images){if(!set.has(a.id))continue;const chats=new Set(c.refs?.get(a.id)||[]),chars=nativeCharacterIds(a,c);if(live.has(a.nativeChat))chats.add(a.nativeChat);if(chats.size)chat++;if(chars.length)character++;for(const id of chats)linked.push(JSON.stringify([a.id,'chat',id]));for(const id of chars)linked.push(JSON.stringify([a.id,'character',id]));}return {chat,character,linked,uncertain:!c.attachmentComplete||!c.characterComplete};}
+function pruneMissing(s,present){s.favorites=s.favorites.filter(id=>present.has(id));for(const col of s.collections)col.ids=col.ids.filter(id=>present.has(id));s.manual=s.manual.filter(([id])=>present.has(id));s.manualCharacters=s.manualCharacters.filter(([id])=>present.has(id));s.history=s.history.filter(([id])=>present.has(id));}
 async function prepareDeletion(p,c,userId,frontendSessionId,send){
  if(typeof spindle.images.deleteMany!=='function')throw new Error('Native bulk deletion is unavailable on this host.');
  deletePlans.delete(planKey(userId,frontendSessionId));const ids=requireIds(p,c);const s=await load(userId);const fresh=await refresh(userId,s,true,send);requireIds({ids},fresh);
@@ -151,8 +162,10 @@ spindle.onFrontendMessage((p,userId,frontendSessionId)=>{if(!p||typeof p.type!==
  else if(p.type==='gs_create'){const name=nameOf(p.name,'');if(!name)throw new Error('Collection name required');if(s.collections.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw new Error('Collection already exists');let id='col-'+Date.now()+'-'+s.collections.length;while(s.collections.some(x=>x.id===id))id+='x';s.collections.push({id,name,ids:[]});}
  else if(p.type==='gs_collection'){const col=s.collections.find(x=>x.id===p.collection);if(!col)throw new Error('Collection not found');if(p.action==='delete')s.collections=s.collections.filter(x=>x!==col);else if(p.action==='rename'){const name=nameOf(p.name,'');if(!name||s.collections.some(x=>x!==col&&x.name.toLowerCase()===name.toLowerCase()))throw new Error('Choose a unique collection name');col.name=name;}else if(['add','remove'].includes(p.action)){const set=new Set(col.ids);for(const id of requireIds(p,c))p.action==='add'?set.add(id):set.delete(id);col.ids=[...set];}else throw new Error('Unknown collection action');}
  else if(p.type==='gs_assign'){const ids=requireIds(p,c),map=new Map(s.manual);if(p.chat!==null&&p.chat!=='auto'&&![...c.chats,...s.chats].some(x=>x.id===p.chat))throw new Error('Unknown chat');for(const id of ids)p.chat==='auto'?map.delete(id):map.set(id,p.chat);s.manual=[...map];}
+ // Manual character assignment changes only Gallery Studio metadata. Native references remain the source of deletion warnings.
+ else if(p.type==='gs_assign_character'){const ids=requireIds(p,c),map=new Map(s.manualCharacters);if(p.character!==null&&p.character!=='auto'&&!c.characters.some(x=>x.id===p.character&&!x.unavailable))throw new Error('Unknown or unavailable character; refresh first.');for(const id of ids)p.character==='auto'?map.delete(id):map.set(id,p.character);s.manualCharacters=[...map];}
  else throw new Error('Unknown request');await save(s,userId);send('state',{data:snapshot(c,s)});
  }catch(e){send('error',{message:errorDetail(e).message});spindle.log.warn('Gallery Studio '+p.type+': '+errorDetail(e).type);}};
  const next=(userQueue.get(userId)||Promise.resolve()).then(task);userQueue.set(userId,next);next.finally(()=>{if(userQueue.get(userId)===next)userQueue.delete(userId);});return next;
 });
-spindle.log.info('Gallery Studio v0.1.3 ready.');
+spindle.log.info('Gallery Studio v0.1.4 ready.');

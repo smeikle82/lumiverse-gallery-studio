@@ -2,7 +2,7 @@
 
 An independent [Lumiverse](https://github.com/prolix-oc/Lumiverse) Spindle extension for browsing, organizing and managing your existing image library without duplicating image files.
 
-**Version:** 0.1.5 · **License:** MIT
+**Version:** 0.1.6 · **License:** MIT
 
 ## Features
 
@@ -86,10 +86,11 @@ The extension checks known chat/attachment associations, character ownership tag
 | Fit / Actual size | Change scaling |
 | Zoom / drag | Inspect and pan |
 
-Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fullscreen. ZIP exports are limited to 100 images and 512 MiB of original data per job. Unreadable originals are skipped and reported. A thumbnail may exist even if an original is missing.
+Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fullscreen. A compact information card sits in the upper-left, actions in the upper-right and zoom controls in the lower-right. The controls auto-hide when idle, with mouse movement or tapping revealing them again. Wide images may temporarily sit beneath the corner docks. ZIP exports are limited to 100 images and 512 MiB of original data per job. Unreadable originals are skipped and reported. A thumbnail may exist even if an original is missing.
 
 ## Changelog
 
+- **0.1.6:** Replaced viewport-wide fullscreen bars with compact corner docks; image details are collapsed into the information card.
 - **0.1.5:** Redesigned compact drawer, album navigation, search and layout toolbar, contextual selection actions, and viewer. No storage or permission changes.
 - **0.1.4:** Persistent bulk character album assignment, explicit unassignment and restore-automatic controls, and separate display of native character references for overridden images. No native gallery writes.
 - **0.1.3:** Safe selection reconciliation and deletion previews, actual character gallery links, complete-scan-only stale metadata cleanup, corrected ambiguous archived associations, lightweight/coalesced refreshes, and progress-only UI updates.
@@ -97,7 +98,7 @@ Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fu
 - **0.1.1:** Confirmed single/bulk permanent deletion, reference checks, metadata cleanup, fullscreen viewer and navigation.
 - **0.1.0:** Initial hybrid gallery, automatic albums, favorites, custom collections, archived associations, manual assignment and downloads.
 
-Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 through 0.1.5 add no further permissions. Older storage files work without a migration; character overrides are an additive optional field.
+Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 through 0.1.6 add no further permissions. Older storage files work without a migration; character overrides are an additive optional field.
 
 ## Development and troubleshooting
 

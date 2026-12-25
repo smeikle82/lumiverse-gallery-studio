@@ -15,15 +15,17 @@ class Element {
  emit(name){for(const f of this.listeners.get(name)||[])f({target:this,preventDefault(){},stopPropagation(){}});}
  click(){assert.ok(!this.disabled,'Clicked disabled '+this.textContent);this.emit('click');}
  focus(){}
+ contains(e){return this===e||this.descendants().includes(e);}
+ get classList(){return {add:c=>{if(!this.className.split(' ').includes(c))this.className+=' '+c;},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ');}};}
  descendants(){return this.children.flatMap(c=>[c,...c.descendants()]);}
  querySelectorAll(q){return this.descendants().filter(c=>q.startsWith('.')?c.className.split(' ').includes(q.slice(1)):c.tagName===q.toUpperCase());}
  querySelector(q){return this.querySelectorAll(q)[0]||null;}
 }
 globalThis.document={createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag)};
-const drawer=new Element('div'),sent=[],events=new Map(),modals=[];
+const drawer=new Element('div'),sent=[],events=new Map(),modals=[],mounts=[];
 let backend;
 const cleanup=setup({
- ui:{registerDrawerTab:()=>({root:drawer,destroy(){}}),showModal:()=>{const root=new Element('div');modals.push(root);let dismiss;return {root,onDismiss(fn){dismiss=fn;},dismiss(){dismiss?.();}};}},
+ ui:{mountApp:()=>{const mount={root:new Element('div'),destroyed:false,destroy(){this.destroyed=true;}};mounts.push(mount);return mount;},registerDrawerTab:()=>({root:drawer,destroy(){}}),showModal:()=>{const root=new Element('div');modals.push(root);let dismiss;return {root,onDismiss(fn){dismiss=fn;},dismiss(){dismiss?.();}};}},
  dom:{addStyle:()=>()=>{}},
  events:{on(name,cb){if(name==='CHARACTER_DUPLICATED')throw Error('event unsupported');events.set(name,cb);return ()=>events.delete(name);}},
  sendToBackend(p){sent.push(p);},onBackendMessage(fn){backend=fn;return ()=>{};}
@@ -98,6 +100,20 @@ state.images[0]=a;stateReply();pick('char:p2');assert.ok(root.querySelectorAll('
 pick('all');click(root,'Select shown');selected(2);click(root,'Manage chat assignment');
 const chatPicker=root.querySelector('.gs-action-panel').querySelector('select');chatPicker.value='id:c2';click(root,'Assign chat');assert.equal(latest().type,'gs_assign');assert.equal(latest().chat,'c2');assert.equal(latest().ids.length,2);stateReply();
 click(root,'Clear');assert.ok(!root.querySelector('.gs-action-panel'));assert.ok(!button(root,'Permanently delete'));
+// Fullscreen controls are independent docks, and retain the original viewer actions.
+click(root,'Done');pick('all');root.querySelector('.gs-tile').querySelector('img').click();assert.equal(latest().type,'gs_view');const id=latest().id;
+reply('view',{url:'/api/v1/images/'+id+'?original=1'});const view=modals[1];click(view,'Fullscreen');
+const mount=mounts.at(-1);const full=mount.root.querySelector('.gs-fullscreen');assert.ok(full);
+assert.equal(full.querySelectorAll('.gs-fullscreen-dock').length,3);
+assert.ok(full.querySelector('.gs-viewbar').querySelector('.gs-viewinfo'));
+const actions=full.querySelector('.gs-view-actions');assert.ok(actions);assert.equal(actions.querySelector('a')['aria-label'],'Download original');
+assert.ok(button(actions,'Close viewer'));assert.ok(button(actions,'Exit fullscreen'));assert.ok(button(actions,'Permanently delete'));
+click(actions,'Next ›');assert.equal(latest().type,'gs_view');assert.notEqual(latest().id,id);const next=latest().id;reply('view',{url:'/api/v1/images/'+next+'?original=1'});
+click(full.querySelector('.gs-view-actions'),'Permanently delete');assert.equal(latest().type,'gs_delete_prepare');assert.deepEqual(latest().ids,[next]);
+reply('delete_plan',{planId:latest().requestId,count:1,preview:[state.images.find(a=>a.id===next)],risk:{chat:1,character:0,uncertain:false}});
+assert.ok(full.querySelector('.gs-confirm'));assert.ok(button(full,'Delete 1 permanently').disabled);
+click(full,'Cancel');click(full.querySelector('.gs-view-actions'),'Exit fullscreen');assert.ok(mount.destroyed);
+assert.ok(view.querySelector('.gs-viewinfo'));assert.ok(!view.querySelector('.gs-fullscreen-dock'));click(view,'Fullscreen');click(mounts.at(-1).root,'Close viewer');assert.ok(mounts.at(-1).destroyed);
 assert.ok(!sent.some(x=>x.type==='gs_delete_commit'));
 cleanup();assert.equal(events.size,0);
 console.log('PASS: real frontend state/controls: character albums, collection and favorite selection reconciliation, immediate chat-switch clearing, progress-only updates, deletion preview, stale plan cancellation, event coalescing, character assignment control and restoration, and teardown.');

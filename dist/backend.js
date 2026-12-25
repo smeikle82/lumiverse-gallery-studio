@@ -168,4 +168,4 @@ spindle.onFrontendMessage((p,userId,frontendSessionId)=>{if(!p||typeof p.type!==
  }catch(e){send('error',{message:errorDetail(e).message});spindle.log.warn('Gallery Studio '+p.type+': '+errorDetail(e).type);}};
  const next=(userQueue.get(userId)||Promise.resolve()).then(task);userQueue.set(userId,next);next.finally(()=>{if(userQueue.get(userId)===next)userQueue.delete(userId);});return next;
 });
-spindle.log.info('Gallery Studio v0.1.4 ready.');
+spindle.log.info('Gallery Studio v0.1.5 ready.');

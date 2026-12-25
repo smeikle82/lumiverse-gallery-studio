@@ -2,16 +2,16 @@
 
 An independent [Lumiverse](https://github.com/prolix-oc/Lumiverse) Spindle extension for browsing, organizing and managing your existing image library without duplicating image files.
 
-**Version:** 0.1.4 · **License:** MIT
+**Version:** 0.1.5 · **License:** MIT
 
 ## Features
 
-- Compact drawer gallery and expanded management interface with shared selection and filters.
+- Compact, thumbnail-first drawer gallery and expanded management workspace with shared album and search filters.
 - Automatic chat and character albums (including native character gallery links), current chat, recent images, favorites and unassigned images.
 - Recover chat associations from exact message attachment references; preserve previously indexed chat associations if a chat is deleted and its images survive.
 - Persistent custom collections, manual chat and character assignments, and favorites.
 - Collapsible navigation sections with per-user preferences, shared across drawer and expanded views.
-- Search, sorting, adjustable thumbnail sizes, lazy loading and pagination.
+- Search, sorting, adjustable thumbnail sizes, grid and masonry layouts, lazy loading and pagination.
 - Fullscreen viewport viewer with fit-to-screen, actual size, zoom, pan, keyboard navigation and touch swipes.
 - Bulk selection, individual downloads and ZIP exports (where supported by the host).
 - Explicit single-image and bulk permanent deletion with reference warnings and confirmation.
@@ -27,6 +27,12 @@ An independent [Lumiverse](https://github.com/prolix-oc/Lumiverse) Spindle exten
 4. Use the expand control to open the full gallery.
 
 The extension is distributed as ready-to-run JavaScript in `dist/`. No compilation or external runtime dependencies are required. A compatible Lumiverse release with Spindle support is required. Gallery Inspector is not required.
+
+## Gallery views
+
+The drawer is for quick browsing: open the album picker, choose an album, sort, favorite images, or open the viewer. Use the expand icon for the full gallery.
+
+The expanded workspace has a dedicated album sidebar (or an album picker on narrow screens), search, thumbnail sizing, and grid/masonry layout buttons. Apply search with Enter or the search button; clear it in either view. Layout and size are session controls. Select images to reveal bulk actions; open **Chat**, **Character**, or **Collections** for assignment and organization options. Collection rename and deletion are available in the collection header.
 
 ## Permissions
 
@@ -50,7 +56,7 @@ Click Library, Chats, Archived chats (when available), Characters or Collections
 
 ### Assigning characters
 
-In the expanded gallery, select one or more images, choose a character from the character assignment dropdown, and click **Assign character**. The selection will appear in the chosen character album instead of its automatic character albums. Choose **Unassigned character** to remove it from character albums (it remains in its chat, collections, and All images); choose **Restore automatic character** to restore all native associations.
+In the expanded gallery, click **Select**, select one or more images, open **Character** in the selection toolbar, choose a character from the character assignment dropdown, and click **Assign character**. The selection will appear in the chosen character album instead of its automatic character albums. Choose **Unassigned character** to remove it from character albums (it remains in its chat, collections, and All images); choose **Restore automatic character** to restore all native associations.
 
 These assignments are persistent, per-user Gallery Studio overrides only. They never change the image ID, file, chat attachment, native ownership, or character card gallery. The viewer's Image information shows both the effective character album and the actual native character references when overridden. Native references still count in permanent deletion warnings. A missing character retains existing overrides in an unknown-character bucket until the user reassigns or restores them.
 
@@ -84,13 +90,14 @@ Fullscreen fills the available Lumiverse viewport; it is not OS-level browser fu
 
 ## Changelog
 
+- **0.1.5:** Redesigned compact drawer, album navigation, search and layout toolbar, contextual selection actions, and viewer. No storage or permission changes.
 - **0.1.4:** Persistent bulk character album assignment, explicit unassignment and restore-automatic controls, and separate display of native character references for overridden images. No native gallery writes.
 - **0.1.3:** Safe selection reconciliation and deletion previews, actual character gallery links, complete-scan-only stale metadata cleanup, corrected ambiguous archived associations, lightweight/coalesced refreshes, and progress-only UI updates.
 - **0.1.2:** Collapsible navigation, entry counts, shared per-user preferences, compact Browse albums control.
 - **0.1.1:** Confirmed single/bulk permanent deletion, reference checks, metadata cleanup, fullscreen viewer and navigation.
 - **0.1.0:** Initial hybrid gallery, automatic albums, favorites, custom collections, archived associations, manual assignment and downloads.
 
-Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 through 0.1.4 add no further permissions. Older storage files work without a migration; character overrides are an additive optional field.
+Existing gallery metadata uses the same storage format across these versions. Updating from 0.1.0 requires granting the new app manipulation permission; 0.1.2 through 0.1.5 add no further permissions. Older storage files work without a migration; character overrides are an additive optional field.
 
 ## Development and troubleshooting
 

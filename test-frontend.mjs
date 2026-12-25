@@ -19,7 +19,7 @@ class Element {
  querySelectorAll(q){return this.descendants().filter(c=>q.startsWith('.')?c.className.split(' ').includes(q.slice(1)):c.tagName===q.toUpperCase());}
  querySelector(q){return this.querySelectorAll(q)[0]||null;}
 }
-globalThis.document={createElement:tag=>new Element(tag)};
+globalThis.document={createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag)};
 const drawer=new Element('div'),sent=[],events=new Map(),modals=[];
 let backend;
 const cleanup=setup({
@@ -31,7 +31,7 @@ const cleanup=setup({
 const a={id:'a',name:'Alpha.png',url:'/api/v1/images/a',chat:'c1',created:1,character:null,characterIds:['p1','p2']};
 const b={id:'b',name:'Beta.png',url:'/api/v1/images/b',chat:'c2',created:2};
 let state={images:[a,b],chats:[{id:'c1',name:'First'},{id:'c2',name:'Second'}],archived:[],characters:[{id:'p1',name:'One'},{id:'p2',name:'Two'}],active:'c1',favorites:['a'],collections:[{id:'col',name:'Collection',ids:['a','b']}],warnings:[],collapsedSections:{},canExport:false};
-const button=(root,label)=>root.descendants().find(e=>e.tagName==='BUTTON'&&e.textContent===label);
+const button=(root,label)=>root.descendants().find(e=>e.tagName==='BUTTON'&&(e.textContent===label||e['aria-label']===label));
 const click=(root,label)=>{const b=button(root,label);assert.ok(b,'Missing button '+label);b.click();};
 const latest=()=>sent.at(-1);
 const reply=(type,more={})=>backend({type:'gs_'+type,requestId:latest().requestId,...more});
@@ -40,15 +40,22 @@ const emit=event=>{assert.ok(events.has(event),'Missing listener '+event);events
 const wait=()=>new Promise(resolve=>setTimeout(resolve,320));
 click(drawer,'Load gallery');assert.equal(latest().mode,'deep');stateReply();
 click(drawer,'Expand ↗');const root=modals[0];
-const pick=value=>{const select=root.querySelector('select');select.value=value;select.emit('change');};
+const pick=value=>{const b=root.querySelector('.gs-side').descendants().find(e=>e.dataset.album===value);assert.ok(b,'Missing album '+value);b.click();};
 const selected=n=>assert.ok(root.textContent.includes(n+' selected'),root.textContent);
+assert.ok(!drawer.querySelector('.gs-selection'));
+assert.ok(!drawer.querySelector('.gs-size-control'));
+assert.ok(!root.querySelector('.gs-selection'));
+click(root,'Masonry layout');assert.ok(root.querySelector('.gs-masonry'));assert.ok(!drawer.querySelector('.gs-masonry'));
+click(root,'Grid layout');assert.ok(!root.querySelector('.gs-masonry'));
+pick('all');const field=root.querySelector('.gs-search').querySelector('input');field.value='Beta';field.emit('input');click(root,'Apply search');assert.equal(root.querySelectorAll('.gs-tile').length,1);assert.equal(root.querySelector('.gs-tile').querySelector('img').alt,'Beta.png');
+click(drawer,'Clear search');assert.equal(root.querySelectorAll('.gs-tile').length,2);
 pick('char:p2');
 assert.ok(root.textContent.includes('1 images'));
 assert.ok(root.querySelectorAll('.gs-tile').some(t=>t.querySelector('img').alt==='Alpha.png'));
 pick('col:col');click(root,'Select');
 const first=root.querySelectorAll('.gs-tile').find(t=>t.querySelector('img').alt==='Alpha.png');
 first.querySelector('.gs-check').click();selected(1);
-click(root,'Remove from collection');assert.deepEqual(latest().ids,['a']);
+click(root,'Manage collections');click(root,'Remove from collection');assert.deepEqual(latest().ids,['a']);
 state.collections[0].ids=['b'];stateReply();
 selected(0);assert.ok(!button(root,'Permanently delete'));
 pick('favorites');click(root,'Select shown');selected(1);
@@ -78,16 +85,19 @@ assert.equal(sent.filter(x=>x.type==='gs_delete_commit').length,0);
 state.characters.push({id:'p3',name:'Noelle'});
 emit('CHARACTER_CREATED');await wait();stateReply();
 pick('char:p2');click(root,'Select shown');selected(1);
-let charSelect=root.querySelector('.gs-character-assignment');
+click(root,'Manage character assignment');let charSelect=root.querySelector('.gs-character-assignment');
 assert.ok(charSelect.children.some(o=>o.value==='id:p3'&&o.textContent==='Noelle'));
 charSelect.value='id:p3';click(root,'Assign character');assert.equal(latest().type,'gs_assign_character');assert.equal(latest().character,'p3');assert.deepEqual(latest().ids,['a']);
 state.images[0]={...a,characterIds:['p3'],nativeCharacterIds:['p1','p2'],characterSource:'manual'};stateReply();selected(0);
 pick('char:p3');assert.ok(root.querySelectorAll('.gs-tile').some(t=>t.querySelector('img').alt==='Alpha.png'));click(root,'Select shown');
-charSelect=root.querySelector('.gs-character-assignment');charSelect.value='none';click(root,'Assign character');assert.equal(latest().character,null);
+click(root,'Manage character assignment');charSelect=root.querySelector('.gs-character-assignment');charSelect.value='none';click(root,'Assign character');assert.equal(latest().character,null);
 state.images[0]={...a,characterIds:[],nativeCharacterIds:['p1','p2'],characterSource:'manual'};stateReply();selected(0);
 pick('all');const alphaTile=root.querySelectorAll('.gs-tile').find(t=>t.querySelector('img').alt==='Alpha.png');alphaTile.querySelector('.gs-check').click();
-charSelect=root.querySelector('.gs-character-assignment');assert.equal(charSelect.value,'auto');click(root,'Assign character');assert.equal(latest().character,'auto');assert.deepEqual(latest().ids,['a']);
+click(root,'Manage character assignment');charSelect=root.querySelector('.gs-character-assignment');assert.equal(charSelect.value,'auto');click(root,'Assign character');assert.equal(latest().character,'auto');assert.deepEqual(latest().ids,['a']);
 state.images[0]=a;stateReply();pick('char:p2');assert.ok(root.querySelectorAll('.gs-tile').some(t=>t.querySelector('img').alt==='Alpha.png'));
+pick('all');click(root,'Select shown');selected(2);click(root,'Manage chat assignment');
+const chatPicker=root.querySelector('.gs-action-panel').querySelector('select');chatPicker.value='id:c2';click(root,'Assign chat');assert.equal(latest().type,'gs_assign');assert.equal(latest().chat,'c2');assert.equal(latest().ids.length,2);stateReply();
+click(root,'Clear');assert.ok(!root.querySelector('.gs-action-panel'));assert.ok(!button(root,'Permanently delete'));
 assert.ok(!sent.some(x=>x.type==='gs_delete_commit'));
 cleanup();assert.equal(events.size,0);
 console.log('PASS: real frontend state/controls: character albums, collection and favorite selection reconciliation, immediate chat-switch clearing, progress-only updates, deletion preview, stale plan cancellation, event coalescing, character assignment control and restoration, and teardown.');
